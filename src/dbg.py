@@ -24,7 +24,7 @@ def cam(eye,at,fov,W,H,roll=0):
     if roll:c,s=np.cos(roll),np.sin(roll);r,u=r*c+u*s,u*c-r*s
     return dict(eye=eye,R=np.stack([r,-u,f]),k=H/2/np.tan(fov*np.pi/360),W=W,H=H)
 def proj(C,V):
-    q=(np.asarray(V)-C['eye'])@C['R'].T;z=np.maximum(q[...,2],.05);return np.stack([C['W']/2+C['k']*q[...,0]/z,C['H']/2+C['k']*q[...,1]/z,q[...,2]],-1)
+    q=(np.asarray(V)-C['eye'])@C['R'].T;z=np.maximum(q[...,2],.05);return np.stack([C.get('cx',C['W']/2)+C['k']*q[...,0]/z,C.get('cy',C['H']/2)+C['k']*q[...,1]/z,q[...,2]],-1)
 def shade(meshes,C):
     """meshes: list of (V,T,color)"""
     W,H=C['W'],C['H'];z=np.full((H,W),1e9);ib=np.full((H,W),-1);ba=np.zeros((H,W,3));img=np.full((H,W,3),235.)

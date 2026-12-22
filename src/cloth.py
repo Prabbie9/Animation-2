@@ -157,7 +157,7 @@ class Garb:
         # ---- torso shell from the body
         W=H.W;bn=bi;tw=W[:,[bn[x] for x in['pelvis','spine_01','spine_02','spine_03','neck_01','clavicle_l','clavicle_r']]].sum(1)
         T=H.tris(('body',));V=H.V
-        ua=W[:,bn['upperarm_l']]+W[:,bn['upperarm_r']];ok=(tw+ua>.92)&(V[:,2]>zw-.05*k)&(W[:,bn['head']]<.02)
+        ua=W[:,bn['upperarm_l']]+W[:,bn['upperarm_r']];ok=(tw+ua>.92)&(V[:,2]>zw-.02*k)&(W[:,bn['head']]<.02)
         nz=h('neck_01')[2]
         # keep verts below the collar line of the neck, and only the first part of the arm
         arm=np.zeros(len(V))
@@ -186,7 +186,7 @@ class Garb:
         th=np.arctan2(X[:,1],X[:,0]-cx);s.torUV=np.stack([th/(2*np.pi)+.5,(nz-X[:,2])/(nz-zw)],1)
         # ---- belt
         NB_=48;ph=2*np.pi*np.arange(NB_)/NB_;R=[]
-        for zz,ex in((zw-.022*k,.013),(zw+.0*k,.02),(zw+.03*k,.02),(zw+.05*k,.010)):R.append(np.stack([cx+(ra+ex*k)*np.cos(ph),(rb+ex*k)*np.sin(ph),np.full(NB_,zz)],1))
+        for zz,ex in((zw-.045*k,.030),(zw-.02*k,.034),(zw+.02*k,.030),(zw+.045*k,.014)):R.append(np.stack([cx+(ra+ex*k)*np.cos(ph),(rb+ex*k)*np.sin(ph),np.full(NB_,zz)],1))
         s.belX=np.concatenate(R);s.belT=grid_tris(NB_,4);s.belW=np.zeros((len(s.belX),len(H.bones)));s.belW[:,bi['pelvis']]=.75;s.belW[:,bi['spine_01']]=.25
         s.belUV=np.stack([np.tile(np.arange(NB_)/NB_,4),np.repeat(np.arange(4)/3,NB_)],1)
     def _pins(s,R,T):

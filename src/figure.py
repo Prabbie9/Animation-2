@@ -32,31 +32,35 @@ def rast(P,T,N,uv,rest,cut,pid,z,idb,uvb,nb_,rb,bk):
                     nb_[y,x,q]=w0*N[i,q]+w1*N[j,q]+w2*N[k,q];rb[y,x,q]=w0*rest[i,q]+w1*rest[j,q]+w2*rest[k,q]
 @nb.njit(cache=True,fastmath=True)
 def strands(X,V,L,root0,root1,bend,capA,capB,capr,wind,dt,nsub,damp,t):
-    """X (n,m,3) chains"""
-    n,m,_=X.shape;h=dt/nsub;Xp=np.empty_like(X)
+    """X (n,m,3) chains: verlet with stretch + soft bending; first two points ride on the head"""
+    n,m,_=X.shape;h=dt/nsub;Xp=np.empty_like(X);g=np.empty(3)
     for s in range(nsub):
         a=(s+1.)/nsub
         for i in range(n):
+            q=1+.55*np.sin(t*4.1+i*1.7)+.35*np.sin(t*7.3+i*.9)
             for j in range(m):
                 for d in range(3):Xp[i,j,d]=X[i,j,d]
                 if j<2:
                     for d in range(3):X[i,j,d]=root0[i,j,d]*(1-a)+root1[i,j,d]*a
                     continue
-                g=.6*np.sin(t*6.1+j*.8+i*1.7+s*.05)+.4*np.sin(t*10.3+j*1.3+i*.9)
                 for d in range(3):
-                    f=(wind[d]*(1+.7*g)-V[i,j,d])*3.2-(9.81 if d==2 else 0.)
+                    f=(wind[d]*q-V[i,j,d])*2.4-(9.81 if d==2 else 0.)
                     V[i,j,d]=(V[i,j,d]+f*h)*np.exp(-damp*h);X[i,j,d]+=V[i,j,d]*h
-        for it in range(6):
-            for i in range(n):
-                for j in range(2,m):
-                    # keep some of the previous segment's direction (hair stiffness)
-                    k=bend[i]*(1-j/m)
-                    for d in range(3):
-                        tg=X[i,j-1,d]+(X[i,j-1,d]-X[i,j-2,d]);X[i,j,d]+=(tg-X[i,j,d])*k
-                    l=0.
+            for it in range(14):
+                for j in range(1,m):
+                    l=1e-12
                     for d in range(3):l+=(X[i,j,d]-X[i,j-1,d])**2
-                    l=np.sqrt(l)+1e-9
-                    for d in range(3):X[i,j,d]=X[i,j-1,d]+(X[i,j,d]-X[i,j-1,d])/l*L[i]
+                    l=np.sqrt(l);wa=0. if j-1<2 else 1.;wb=0. if j<2 else 1.
+                    if wa+wb==0:continue
+                    k=(l-L[i])/l/(wa+wb)
+                    for d in range(3):
+                        e=(X[i,j,d]-X[i,j-1,d])*k;X[i,j,d]-=wb*e;X[i,j-1,d]+=wa*e
+                for j in range(2,m):
+                    # bending: pull towards the straight continuation, softer near the tip
+                    b=bend[i]*(1-.7*j/m);w2=0. if j-1<2 else .5
+                    for d in range(3):
+                        e=(2*X[i,j-1,d]-X[i,j-2,d]-X[i,j,d])*b;X[i,j,d]+=e*(1-w2*.5);X[i,j-1,d]-=e*w2*.5
+                for j in range(2,m):
                     for c in range(len(capr)):
                         tt=0.;bb=1e-12
                         for d in range(3):tt+=(X[i,j,d]-capA[c,d])*(capB[c,d]-capA[c,d]);bb+=(capB[c,d]-capA[c,d])**2
@@ -65,8 +69,7 @@ def strands(X,V,L,root0,root1,bend,capA,capB,capr,wind,dt,nsub,damp,t):
                         if dd<capr[c]**2:
                             dd=np.sqrt(dd)+1e-9
                             for d in range(3):
-                                q=capA[c,d]+(capB[c,d]-capA[c,d])*tt;X[i,j,d]=q+(X[i,j,d]-q)*capr[c]/dd
-        for i in range(n):
+                                q_=capA[c,d]+(capB[c,d]-capA[c,d])*tt;X[i,j,d]=q_+(X[i,j,d]-q_)*capr[c]/dd
             for j in range(m):
                 for d in range(3):V[i,j,d]=(X[i,j,d]-Xp[i,j,d])/h
 def tube(P,r,n=10,sq=1.):
@@ -92,7 +95,7 @@ class Samurai:
         fore=np.zeros(len(V))
         for S in'lr':
             fing=sum(c(f'{f}_0{j}_{S}') for f in('thumb','index','middle','ring','pinky') for j in(1,2,3))+c('hand_'+S);fore=np.maximum(fore,fing)
-            a_,b_=h('lowerarm_'+S),h('hand_'+S);t=((V-a_)@(b_-a_))/((b_-a_)@(b_-a_));fore=np.maximum(fore,(c('lowerarm_'+S)>.5)*(t>.12))
+            a_,b_=h('lowerarm_'+S),h('hand_'+S);t=((V-a_)@(b_-a_))/((b_-a_)@(b_-a_));fore=np.maximum(fore,(c('lowerarm_'+S)+c('upperarm_'+S)*(((V-h('upperarm_'+S))@(a_-h('upperarm_'+S)))/((a_-h('upperarm_'+S))@(a_-h('upperarm_'+S)))>.35)>.5))
             a_,b_=h('calf_'+S),h('foot_'+S);t=((V-a_)@(b_-a_))/((b_-a_)@(b_-a_));fore=np.maximum(fore,(c('calf_'+S)+c('foot_'+S)+c('ball_'+S)>.5)*(t>(.1 if ch else .55)))
         hd=(c('head')+c('neck_01')>.25)|((V[:,2]>h('spine_03')[2]+.03*s.k)&(V[:,0]>.02)&(np.abs(V[:,1])<.11*s.k))
         ok=hd|(fore>.5);T=H.tris();T=T[ok[T].all(1)]
@@ -102,10 +105,10 @@ class Samurai:
         eL=V[vgroup('helper-l-eye')].mean(0);eR=V[vgroup('helper-r-eye')].mean(0);s.eye=(eL+eR)/2;s.eyeL=eL;s.eyeR=eR
         hs=s.hs=np.ptp(V[(c('head')>.9)][:,2])/.235   # head scale
         q=(V-s.eye)/hs
-        hl=np.array([[-.22,-.095],[-.15,-.085],[-.12,-.05],[-.100,-.03],[-.082,-.022],[-.066,.030],[-.036,.062],[.0,.078+.012*old],[.03,.09]])
+        hl=np.array([[-.22,-.10],[-.16,-.088],[-.125,-.066],[-.107,-.032],[-.102,.012],[-.072,.015],[-.067,-.010],[-.055,-.002],[-.047,.036],[-.030,.062],[.0,.079+.012*old],[.03,.09]])
         s.hairf=q[:,2]-np.interp(q[:,0],hl[:,0],hl[:,1])
         s.hairf=np.where(c('head')>.5,s.hairf,-.1)
-        ear=(np.abs(q[:,1])>.066)&(q[:,0]>-.135)&(q[:,0]<-.07)&(q[:,2]<.035);s.hairf=np.where(ear,-.02,s.hairf)
+        
         lift=sstep(.0,.05,s.hairf)*(.013 if not ch else .012)*(1-.45*old)
         s.skV=V[vv]+N[vv]*(lift[vv]*hs)[:,None];s.skW=H.W[vv];s.skH=s.hairf[vv]*hs
         s.skW=s.skW/np.maximum(s.skW.sum(1,keepdims=True),1e-9)
@@ -155,8 +158,8 @@ class Samurai:
     def _hair(s):
         r=s.rng;hs=s.hs;old=s.old;A=s.who=='A';ch=s.age=='child';C=[]
         def add(p0,d,L,w,k,dry,bend,n=12):C.append((np.array(p0,float),unit(np.array(d,float)),L,w,k,dry,bend))
-        kn=np.array([-.130,0,.118]) if A else np.array([-.105,0,.142])
-        if ch:kn=np.array([-.10,0,.135])
+        kn=np.array([-.150,0,.078]) if A else np.array([-.100,0,.098])
+        if ch:kn=np.array([-.10,0,.112])
         s.knot=kn*hs+s.eye;dk=2.3
         if ch:
             for i in range(9):add(kn+r.normal(0,.004,3),[-.6+r.normal(0,.35),r.normal(0,.35),1.0],r.uniform(.05,.085),.0052,dk,.1,.5)
@@ -164,36 +167,36 @@ class Samurai:
                 y=r.uniform(-.045,.045);add([-.002+.0,y,.078],[.8,y*4,.15],r.uniform(.03,.05),.003,dk,.2,.4)
         elif A: # wild tied-back mane
             for i in range(20):
-                add(kn+r.normal(0,.007,3),[-1.,r.normal(0,.35),.55+r.normal(0,.25)],r.uniform(.20,.36),r.uniform(.0050,.0095),dk,r.uniform(.05,.3),.30)
-            for y,L in((.034,.17),(-.028,.20),(.052,.13),(-.056,.15),(.012,.10)):add([.004-abs(y)*.35,y,.082-abs(y)*.25],[.75,y*5,.35],L,.0021,2.0,.15,.13)
+                add(kn+r.normal(0,.007,3),[-1.,r.normal(0,.30),.42+r.normal(0,.28)],r.uniform(.16,.35),r.uniform(.0045,.0090),dk,r.uniform(.05,.3),.014)
+            for y,L in((.050,.17),(-.050,.19),(.056,.13),(-.057,.12),(.030,.11)):add([-.004-abs(y)*.40,y,.086-abs(y)*.45],[.9,y*9,.05],L,.0016,2.0,.12,.006)
         else:   # folded topknot
-            for i in range(9):add(kn+np.array([0,r.normal(0,.005),r.normal(0,.004)]),[-.35,r.normal(0,.10),1.],r.uniform(.05,.065),.0068,dk,.05,.9)
-            for i in range(9):add(kn+np.array([-.022,r.normal(0,.005),.045]),[1,r.normal(0,.12),.16],r.uniform(.075,.10),.0060,dk,.12,.75)
-            for y,L in((.060,.12),(-.060,.12)):add([-.045,y,.03],[.1,y*3,-1],L*.7,.0016,1.7,.2,.05)
+            for i in range(9):add(kn+np.array([0,r.normal(0,.005),r.normal(0,.004)]),[-.5,r.normal(0,.10),1.],r.uniform(.036,.044),.0095,dk,.02,.6)
+            for i in range(9):add(kn+np.array([-.020,r.normal(0,.006),.030]),[1,r.normal(0,.10),-.06],r.uniform(.070,.090),.0100,dk,.10,.6)
         if old>.3:
             q=np.linspace(-1,1,15)
             L0=(.15 if A else .085)*(.45+.75*old)
             for y in q: # beard along the jaw
-                p=s.on([(.030*y,-.094+.012*y*y)])[0];add(p+[-.004,0,0],[.45,y*.35,-1],L0*(1-.45*y*y)*r.uniform(.8,1.1),.0032,0,0,.18)
+                p=s.on([(.030*y,-.094+.012*y*y)])[0];add(p+[-.004,0,0],[.45,y*.35,-1],L0*(1-.45*y*y)*r.uniform(.8,1.1),.0032,0,0,.03)
             if A or old>.7:
                 for sg in(1,-1):
-                    for j in range(3):p=s.on([(sg*(.007+.006*j),-.058)])[0];add(p,[.5,sg*(1.0+.3*j),-.45-.3*j],L0*.55,.0024,0,0,.12)
+                    for j in range(3):p=s.on([(sg*(.007+.006*j),-.058)])[0];add(p,[.5,sg*(1.0+.3*j),-.45-.3*j],L0*.55,.0024,0,0,.03)
         n=len(C);m=11;s.Cw=np.array([c[3] for c in C])*hs;s.Ck=np.array([c[4] for c in C]);s.Cd=np.array([c[5] for c in C]);s.Cb=np.array([c[6] for c in C])
         L=np.array([c[2] for c in C])*hs/(m-1);s.CL=L;P=np.array([c[0]*hs+s.eye for c in C]);Dv=np.array([c[1] for c in C])
         s.C0=P[:,None]+Dv[:,None]*(L[:,None]*np.arange(m))[:,:,None];s.isbeard=s.Ck==0;s.CX=None
     # ---------------------------------------------------------- simulation
     def step(s,v,wind=(0,0,0),dt=1/30,opt={},root=(0,0,0),settle=0,damp=1.2):
         """pose vector in fighter space; root=(x,y,yaw) into the world. returns a snapshot dict"""
-        R,T=s.rig.solve(v,opt);Rs,gp=s.rig.sw
-        Q=rz(root[2]);o=np.array([root[0],root[1],0.]);R=Q@R;T=T@Q.T+o;Rs=Q@Rs;gp=Q@gp+o
+        R,T=s.rig.solve(v,opt);Rs,gp=s.rig.sw;Q=rz(root[2]);o=np.array([root[0],root[1],0.])
         if settle:
-            s.g.X=None;s.g.settle(R,T,settle,wind);s.CX=None
+            g=s.g;g.X=None;g.settle(R,T,settle,np.asarray(wind,float)@Q);g.X=g.X@Q.T+o;g.Vv=g.Vv@Q.T;g.p0=g.p0@Q.T+o;g.c0=g.c0@Q.T+o;s.CX=None
+        R=Q@R;T=T@Q.T+o;Rs=Q@Rs;gp=Q@gp+o
+        if settle:pass
         else:s.g.step(R,T,wind,dt,damp=damp)
         hb=s.H.bi['head'];pl=lambda x:T[hb]+(x-s.H.head[hb])@R[hb].T
-        r1=pl(s.C0[:,:2]);cA=np.stack([pl(s.eye+np.array(p)*s.hs) for p in((-.085,.018,.035),(-.085,-.018,.035),(-.04,0,-.05))]+[T[s.H.bi['neck_01']]]);cB=np.stack([pl(s.eye+np.array(p)*s.hs) for p in((-.10,.018,.03),(-.10,-.018,.03),(-.06,0,-.05))]+[T[s.H.bi['spine_02']]]);cr=np.array([.086,.086,.052,.10])*s.hs
+        r1=pl(s.C0[:,:2]);cA=np.stack([pl(s.eye+np.array(p)*s.hs) for p in((-.085,.018,.035),(-.085,-.018,.035),(-.04,0,-.05))]+[T[s.H.bi['neck_01']]]);cB=np.stack([pl(s.eye+np.array(p)*s.hs) for p in((-.10,.018,.03),(-.10,-.018,.03),(-.06,0,-.05))]+[T[s.H.bi['spine_02']]]);cr=np.array([.084,.084,.050,.075])*s.hs
         n=1
         if s.CX is None:s.CX=pl(s.C0);s.CV=np.zeros_like(s.CX);s.r0=r1;n=40
-        for i in range(n):strands(s.CX,s.CV,s.CL,s.r0,r1,s.Cb,cA,cB,cr,np.asarray(wind,float),dt,12,1.5,s.g.t+i*dt);s.r0=r1
+        for i in range(n):strands(s.CX,s.CV,s.CL,s.r0,r1,s.Cb,cA,cB,cr,np.asarray(wind,float),dt,10,2.5,s.g.t+i*dt);s.r0=r1
         return dict(R=R.astype(np.float32),T=T.astype(np.float32),X=s.g.X.astype(np.float32),C=s.CX.astype(np.float32),Rs=Rs.astype(np.float32),gp=gp.astype(np.float32),sword=1)
     # ---------------------------------------------------------- geometry for the painter
     def blade(s,sn,m=14,L=.735):
@@ -218,6 +221,6 @@ class Samurai:
             else: # a stick
                 L=.66;t=np.linspace(-.2,L,14);V,Tt=tube(gp+Rs[:,0]*t[:,None]+Rs[:,1]*(.010*np.sin(t*9))[:,None]+Rs[:,2]*(.008*np.sin(t*13+1))[:,None],.0115-.005*np.linspace(0,1,14),8);M.append((V,Tt,TSUKA,z0(V),V,None))
         if s.age!='child' and sn.get('saya',1):
-            cx,ra,rb,zw=s.g.waist;t=np.linspace(0,1,10)[:,None];a=np.array([cx+ra*.9,rb*.86,zw+.055]);b=np.array([cx-.60,rb+.13,zw-.13]);P_=a*(1-t)+b*t+np.array([0,0,-.035])*np.sin(np.pi*t)
+            cx,ra,rb,zw=s.g.waist;t=np.linspace(0,1,10)[:,None];a=np.array([cx+ra*1.0,rb*1.05,zw+.05]);b=np.array([cx-.60,rb+.15,zw-.13]);P_=a*(1-t)+b*t+np.array([0,0,-.035])*np.sin(np.pi*t)
             V,Tt=tube(P_,.0185,10);b_=s.H.bi['pelvis'];V=T[b_]+(V-s.H.head[b_])@R[b_].T;M.append((V,Tt,SAYA,np.zeros((len(V),2)),V,None))
         return M

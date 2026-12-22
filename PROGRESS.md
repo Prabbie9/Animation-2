@@ -4,6 +4,15 @@ Goal: 30 s wordless ink-wash samurai short, 1920x1080@30, MP4 with sound. Delive
 - human.py  CC0 MakeHuman body (assets/mh) with age targets | pose.py stance->IK skeleton | cloth.py kimono/hakama XPBD sim
 - figure.py samurai geometry, face strokes, hair strands, sword | painter.py pose -> ink painting | ink.py brush/paper engine
 - t_fig.py still test sheet: `python3 src/t_fig.py out.png A:young:chudan:0,B:old:jodan:20 [fov] [head]`
+- world.py painted seasons | motion.py choreography (frames 0-900) | sim.py cloth takes -> out/cache/takes | film.py shots, trails, weather, bleeds
+- sound.py synthesised soundtrack | build.sh joins everything
+## Rebuild
+1. `cd src && python3 sim.py`  (40 s, only if out/cache/takes is missing or motion changed)
+2. `python3 src/film.py seg 0 900`  (resumable: skips frames already in out/frames; delete frames to redo them)
+3. `python3 src/sound.py && bash build.sh` (encodes one segment per scene in out/segments, joins to out/duel.mp4)
+Scenes: spring 0-204, summer 204-387, autumn 387-558, winter 558-714, epilogue 714-900.
 ## Status
-- [x] brush engine, bodies, cloth, faces, still paintings look good
-- [ ] world (seasons) [ ] choreography [ ] effects/transitions [ ] sound [ ] final render + check
+- [x] brush engine, bodies, cloth, faces, still paintings
+- [x] world, choreography, effects, season bleeds (all test stills approved)
+- [ ] first full pass render -> review for flicker/glitches -> fix
+- [ ] sound  [ ] final join + check

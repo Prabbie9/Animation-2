@@ -139,7 +139,7 @@ class Samurai:
             by=ey-.019+.047*t;bz=.0195+.009*np.sin(t*2.6)*1.0-.004*(1-t)-br*(1-t)+(.003 if ch else 0)
             F.append((on(np.stack([sg*by,bz],1)),(.0030 if not ch else .0017)*np.array([.7,1.1,1.25,1.15,.9,.6,.2])*(1+.2*(not A)),2.1-1.0*old,.12+.35*old,'brow'))
             # upper lid + lash, sharp and narrow; dark iris under it
-            ly=ey-.0165+.034*t;lz=.0000+.0062*np.sin(np.clip(t*1.05,0,1)*np.pi)**.8+.0016*t
+            ly=ey-.0165+.040*t;lz=.0000+.0062*np.sin(np.clip(t*1.12,0,1)*np.pi)**.8+.0022*t
             F.append((on(np.stack([sg*ly,lz],1),.002),.0016*np.array([.5,1,1.25,1.3,1.2,1,.35]),2.3,.0,'lid'))
             F.append((on(np.stack([sg*(ey-.0045+.009*t),np.full(7,.0018 if not ch else .001)],1),.002),(.0026 if not ch else .0036)*np.array([.6,1,1,1,1,1,.6]),2.4,0,'iris'))
             F.append((on(np.stack([sg*(ey-.013+.028*t),-.0052-.0028*np.sin(t*np.pi)],1)),.0006*np.sin(np.pi*t*.9+.15),.9,.3,'low'))
@@ -167,7 +167,7 @@ class Samurai:
                 y=r.uniform(-.045,.045);add([-.002+.0,y,.078],[.8,y*4,.15],r.uniform(.03,.05),.003,dk,.2,.4)
         elif A: # wild tied-back mane
             for i in range(20):
-                add(kn+r.normal(0,.007,3),[-1.,r.normal(0,.30),.42+r.normal(0,.28)],r.uniform(.16,.35),r.uniform(.0045,.0090),dk,r.uniform(.05,.3),.014)
+                add(kn+r.normal(0,.007,3),[-1.,r.normal(0,.30),.42+r.normal(0,.28)],r.uniform(.16,.35),r.uniform(.0045,.0090),dk,r.uniform(.05,.3),.0018)
             for y,L in((.050,.17),(-.050,.19),(.056,.13),(-.057,.12),(.030,.11)):add([-.004-abs(y)*.40,y,.086-abs(y)*.45],[.9,y*9,.05],L,.0016,2.0,.12,.006)
         else:   # folded topknot
             for i in range(9):add(kn+np.array([0,r.normal(0,.005),r.normal(0,.004)]),[-.5,r.normal(0,.10),1.],r.uniform(.036,.044),.0095,dk,.02,.6)

@@ -185,7 +185,7 @@ class Garb:
         for S in'lr':
             a=h('upperarm_'+S);b=h('lowerarm_'+S);d=b-a;arm=np.maximum(arm,np.where(ua>.05,((V-a)@d)/(d@d),0))
         neckaxis=unit(h('neck_01')-h('spine_03'))
-        ok&=(arm<.45)&(V[:,2]<nz+.035*k)
+        ok&=(arm<.20)&(V[:,2]<nz+.035*k)
         T=T[ok[T].all(1)];used=np.unique(T);re=np.full(len(V),-1);re[used]=np.arange(len(used));T=re[T];X=V[used].copy();Wt=W[used].copy()
         nb_=[set() for _ in used]
         for t in T:

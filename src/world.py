@@ -34,7 +34,7 @@ def ridge(x,seed,amp,rough=1.):
     for o in range(7):y+=np.interp(x*f*.9+o*7.3,np.arange(-200,200),r.uniform(-1,1,400))*.52**o*(rough if o>2 else 1);f*=2.05
     return y*amp
 def mountains(season):
-    c=Card(-150,150,-14,72,160,9.);x=np.linspace(-150,150,1100);r=np.random.default_rng(4);H,W=c.H,c.W
+    c=Card(-190,190,-14,72,160,9.);x=np.linspace(-190,190,1400);r=np.random.default_rng(4);H,W=c.H,c.W
     yy,xx=np.mgrid[0:H,0:W].astype(np.float32)
     dens={'spring':.55,'summer':1.0,'autumn':.6,'winter':.42,'dawn':.40}[season]
     f=noise(FBM,(H,W),1.4,33,8);fi=noise(FIN,(H,W),1.6);
@@ -58,7 +58,7 @@ def sky(season):
     if season=='spring':c.T+=(.05*sstep(.45,.8,f)*sstep(10,70,Z))[...,None]*PIG['spring']
     if season=='summer':
         cl=sstep(.30,.80,f*.8+.25*f2+.0032*(Z-20));glow=np.exp(-((X-5)/70)**2-((Z-10)/26)**2)
-        d=(.16+.95*cl*(.55+.6*f2))*(1-.86*glow)*sstep(-20,30,Z+10*(f2-.5))+.03*sstep(.6,.8,br)*cl
+        d=(.22+1.25*cl*(.55+.6*f2))*(1-.80*glow)*sstep(-20,30,Z+10*(f2-.5))+.03*sstep(.6,.8,br)*cl
         e=np.clip(d-blur(d,7),0,1);c.D=np.clip(d+e*.8,0,1.5);c.T+=(d*.30)[...,None]*PIG['summer']
     if season=='autumn':
         sun=np.hypot(X+44,Z-46);m=sstep(12.6,12.0,sun+(f2-.5)*1.6);c.T+=(m*(.72+.35*f2)+.25*np.clip(m-blur(m,2.5),0,1)+.05*sstep(.5,.8,f))[...,None]*PIG['autumn']*.72
@@ -144,7 +144,7 @@ def tree(season):
     return c,f
 def ground(season,which):
     """far bank / near turf / foreground grass"""
-    r=np.random.default_rng({'far':1,'mid':2,'near':3,'fore':4}[which]);y={'far':14,'mid':4.5,'near':.9,'fore':-1.6}[which];P={'far':60.,'mid':120.,'near':230.,'fore':300.}[which];w={'far':17,'mid':10,'near':7.5,'fore':5.5}[which]
+    r=np.random.default_rng({'far':1,'mid':2,'near':3,'fore':4}[which]);y={'far':14,'mid':4.5,'near':.9,'fore':-1.6}[which];P={'far':42.,'mid':120.,'near':230.,'fore':300.}[which];w={'far':32,'mid':16,'near':7.5,'fore':5.5}[which]
     c=Card(-w,w,-1.6 if which!='fore' else -.9,{'far':1.6,'mid':1.2,'near':1.0,'fore':1.25}[which],y,P);H,W=c.H,c.W
     f=noise(FBM,(H,W),.9,r.integers(900),7);yy,xx=np.mgrid[0:H,0:W].astype(np.float32);Z=c.b[3]-yy/c.p;X=xx/c.p+c.b[0]
     sn=season=='winter';kd={'spring':.8,'summer':1.35,'autumn':.95,'winter':.55,'dawn':.6}[season]
@@ -153,14 +153,14 @@ def ground(season,which):
         d=lin-Z;m=sstep(-.02,.03,d+(f-.5)*.12)
         c.C=m*.97*np.exp(-np.clip(d,0,9)/3.);c.D=kd*(.20 if not sn else .10)*m*np.exp(-np.clip(d,0,9)/.34)*(.4+1.2*f)
         if sn:c.T+=(m*np.exp(-np.clip(d,0,9)/.5)*.12*f)[...,None]*PIG['winter']
-        n=26 if which=='far' else 16
+        n=48 if which=='far' else 26
         for i in range(n):
             x=r.uniform(-w,w);L=r.uniform(.8,3.2)*(1.5 if which=='far' else 1);t=np.linspace(0,1,8);z=np.interp(x,X[0],lin[0])-r.uniform(.0,.9)**1.6
             c.st(np.stack([x+t*L,z+.03*np.sin(t*5+i)+0*t],1),r.uniform(.006,.030)*taper(8,.2,.7),kd*r.uniform(.4,1.2),np.linspace(.35,.85,8),i*3.3)
     if which=='near':
         for i in range(34):
             x=r.uniform(-w,w);L=r.uniform(.5,2.6);t=np.linspace(0,1,9);z=-.02-r.uniform(0,1)**1.5*1.0;c.st(np.stack([x+t*L,z+.02*np.sin(t*6+i)],1),r.uniform(.006,.030)*taper(9,.15,.7),kd*r.uniform(.4,1.3)*(1 if not sn else .6),np.linspace(.35,.9,9),i*3.3)
-        c.D=np.maximum(c.D,kd*.13*sstep(.5,.75,f)*np.exp(-((Z+.35)/.30)**2)*(.3 if sn else 1))
+        c.D=np.maximum(c.D,kd*.13*blur(sstep(.5,.75,f),9)*np.exp(-((Z+.35)/.30)**2)*(.3 if sn else 1))
     def tuft(x,z,n,h,lean,spread,k,w_=.004,pig=None):
         for i in range(n):
             t=np.linspace(0,1,8);a=r.normal(lean,spread);hh=h*r.uniform(.5,1.15);b=x+r.normal(0,.05*h*4)
@@ -168,7 +168,7 @@ def ground(season,which):
             if pig is None:c.st(pts,ww,k*r.uniform(.6,1.2),np.linspace(.0,.5,8),r.uniform(0,99))
             else:
                 T=np.zeros((H,W),np.float32);c.st(pts,ww,k,.1,r.uniform(0,99),buf=T);c.T+=T[...,None]*pig
-    nt={'mid':16,'near':17,'fore':5}.get(which,0);S={'mid':1.,'near':.8,'fore':1.35}.get(which,1.)
+    nt={'mid':26,'near':17,'fore':5}.get(which,0);S={'mid':1.,'near':.8,'fore':1.35}.get(which,1.)
     for i in range(nt):
         x=r.uniform(-w,w)
         if which=='near' and abs(x)<2.6 and r.random()<.75:continue

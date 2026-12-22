@@ -31,6 +31,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
     hf=None
     for Pm,V,T,pid,uv,rest,cut in Ms:
         N=vnorm(V,T);rast(Pm-off,T,N,uv,rest,np.full(len(V),-1.) if cut is None else cut,pid,z,idb,uvb,nb_,rb,bk)
+    bk=np.where(idb==HKL,~bk,bk)
     m=(idb>=0);mf=m.astype(np.float32)
     nl=np.linalg.norm(nb_,axis=-1)+1e-6;n=nb_/nl[...,None];vz=n@C['R'][2];n=np.where((vz>0)[...,None],-n,n)
     L=np.array(light,float);L=C['R'].T@np.array([L[0],-L[2],-L[1]*1.0]);L/=np.linalg.norm(L)     # light in camera space
@@ -42,6 +43,12 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
     c1=np.clip(cav(5*S+1)/.016,-1,1);c2=np.clip(cav(16*S+1)/.06,-1,1)
     lamb=blur(lam*mf,1.6*S)/(blur(mf,1.6*S)+1e-3)
     tone=np.where(m,.30+.62*(lamb-.38)*1.35+.20*c1+.16*c2,0).astype(np.float32)
+    zl=[z[idb==q].mean() if (idb==q).any() else 0 for q in(HKL,HKR)]
+    if zl[0] and zl[1]:
+        far=HKL if zl[0]>zl[1] else HKR;tone=np.where(idb==far,tone+.15*min(1,abs(zl[0]-zl[1])/.12),tone)
+    top=((idb==SLL)|(idb==SLR))&(uvb[...,1]<.34)
+    if top.any():     # shoulder and sleeve are one piece of cloth: melt the seam
+        tm=((idb==TOR)|top).astype(np.float32);bt=blur(tone*tm,9*S)/(blur(tm,9*S)+1e-3);wt_=np.where(top,1-sstep(.10,.34,uvb[...,1]),0)+np.where(idb==TOR,np.clip(blur(top.astype(np.float32),7*S)*1.6,0,1),0);tone=(tone*(1-wt_)+bt*wt_).astype(np.float32)
     yy,xx=np.mgrid[0:h,0:w].astype(np.float32)
     # anchor noise to the body (follows him rather than the screen)
     ax,ay=proj(C,sn['T'][0][None].astype(float))[0,:2]-off[:2];gx,gy=(xx-ax)/S,(yy-ay)/S
@@ -81,7 +88,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
         mk=idb==pid
         if mk.any():
             b=bristle(170,17,pid);cuff=sstep(.86,1.02,v)
-            cloth(mk&~bk,sty['sleeve'],b,cuff*.5-.03);cloth(mk&bk,'dark' if sty['sleeve']=='dark' else 'grey',b,-.4)
+            cloth(mk&~bk,sty['sleeve'],b,cuff*.5-.03);cloth(mk&bk,'dark' if sty['sleeve']=='dark' else 'pale',b,-.4 if sty['sleeve']=='dark' else -.12)
     mk=idb==TOR
     if mk.any():
         b=bristle(220,24,3);cloth(mk,sty['torso'],b,0)
@@ -163,7 +170,10 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
             brk=nz2<(.15 if f_!='skin' else .0)
             keep=front&~brk&(wd>.22)
             if pid in(SLL,SLR):
-                pi=np.clip(np.round(cs_-nr*2.5).astype(int),0,[w-1,h-1]);keep&=~((v[pi[:,1],pi[:,0]]<.2)&(jump<.12))
+                pi=np.clip(np.round(cs_-nr*2.5).astype(int),0,[w-1,h-1]);sm=(v[pi[:,1],pi[:,0]]<.24)&(jump<.14);keep&=~sm
+            elif pid==TOR:
+                pi=np.clip(np.round(cs_+nr*3).astype(int),0,[w-1,h-1]);ii=idb[pi[:,1],pi[:,0]];sm=((ii==SLL)|(ii==SLR))&(v[pi[:,1],pi[:,0]]<.24);keep&=~sm
+            else:sm=np.zeros(len(cs_),bool)
             # corners split the contour into separate strokes
             hd_=np.unwrap(np.arctan2(tg[:,1],tg[:,0]));cu=np.abs(np.roll(hd_,-4)-np.roll(hd_,4));keep&=~((cu>1.25)&(cu<5))
             step=max(2,int(2*S1))
@@ -174,7 +184,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
                 e=np.minimum(np.arange(n_),n_-1-np.arange(n_))*step/(12*S1);tp=np.clip(e+.12,0,1)
                 stroke(st,p,wd[i:j:step][:n_]*tp,{'dark':2.1,'grey':1.9,'pale':1.85,'skin':1.7,'belt':2}[f_],np.clip(.18+.55*(nz2[i:j:step][:n_]-.4)-.25*shade_[i:j:step][:n_],0,.7),seed+pid*1.3+i*.01)
             # reserve: a thin unpainted seam where one dark shape crosses another
-            fr=front&(nz1>.30)
+            fr=front&(nz1>.30)&~sm
             if f_ in('dark','grey','belt'):
                 for i,j in _runs(fr):
                     if j-i<8:continue
@@ -225,7 +235,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
     hb=bi['head'];pl=lambda x:T_[hb]+(x-sam.H.head[hb])@R_[hb].T
     fc=R_[hb][:,0]@C['R'][2]                                       # facing the camera?
     for p,wf,kd,dr,nm in sam.F:
-        p3=pl(p);tied(p3,wf*(1.35 if S<1.2 else 1.),kd,dr,hash(nm)%50 if False else len(nm)*3.1,tol=.004+.004*(S<1),mn=.35)
+        p3=pl(p);ey_=nm in('lid','iris','brow');tied(p3,wf*(1.5 if S<1.2 else 1.)*(1.25 if ey_ and abs(fc)<.35 else 1),kd,dr,len(nm)*3.1,tol=.012 if ey_ else .004+.004*(S<1),mn=.55 if ey_ else .35)
     # ---- hair strands & beard -------------------------------------------------------
     CX=sn['C'].astype(float);old_=sstep(.15,.9,old);zr=[]
     order=np.argsort(-np.linalg.norm(CX[:,5]-C['eye'],axis=1));hD=np.zeros((h,w),np.float32);hC=np.zeros((h,w),np.float32)
@@ -241,7 +251,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
         else:stroke(hD,p[:,:2],w_,sam.Ck[i]*(1-.45*old_),sam.Cd[i]+.35*old_,i*2.3)
     hc=np.clip(hC*1.3,0,1);D=D*(1-hc);Tn*=(1-hc)[...,None];st*=1-hc;cover=np.maximum(cover,hc);D=np.maximum(D,hD)
     if old_>.45 and hc.any():
-        e=np.clip(hc-blur(hc,1.4*S1+.5),0,1);D=np.maximum(D,0)+blur(np.clip(blur(hc,2.2*S1)-hc,0,1),.6)*.35
+        e=np.clip(hc-blur(hc,1.4*S1+.5),0,1);D=np.maximum(D,0)+blur(np.clip(blur(hc,2.2*S1)-hc,0,1),.6)*.16
     # tie at the knot
     # ---- blade ------------------------------------------------------------------------
     if sn.get('sword',1)==1:

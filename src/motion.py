@@ -40,9 +40,9 @@ def nz(f,s,p):return np.sin(f/p*2*np.pi+s*1.7)*.6+np.sin(f/p*2*np.pi*1.71+s*4.1)
 def alive(v,f,s,old,energy=1.,storm=0.):
     """breath, micro-balance and - with the years - tremor and stoop"""
     v=v.copy();br=np.sin(f/ (78-26*energy*0)*2*np.pi+s*2.)*(1+.5*old+.8*storm)
-    v[SL['pel']]+=[.004*nz(f,s,95),.004*nz(f,s+3,120),-.003*br];v[SL['cr']]+=[.5*nz(f,s+1,110),-.9*br+13*old,.4*nz(f,s+2,90)]
+    v[SL['pel']]+=[.004*nz(f,s,95),.004*nz(f,s+3,120),-.003*br];v[SL['cr']]+=[.5*nz(f,s+1,110),-.9*br+19*old,.4*nz(f,s+2,90)]
     v[SL['grip']]+=[-.022*old,0,.006*br-.035*old*np.clip((v[SL['grip']][2]-1.)*1.2,0,1)]
-    v[SL['hr']]+=[0,3.*old+.4*br,0];v[SL['pr']]+=[0,4*old,0];v[SL['pel']]+=[-.035*old,0,-.018*old]
+    v[SL['hr']]+=[0,7.*old+.4*br,0];v[SL['pr']]+=[0,4*old,0];v[SL['pel']]+=[-.055*old,0,-.022*old]
     v[SL['sd']]+=np.array([.5*nz(f,s+5,64),.7*nz(f,s+6,58)])
     if old>.3:
         t=old**2;v[SL['grip']]+=t*np.array([.0022*np.sin(f*2.31+s),.0018*np.sin(f*2.9),.0026*np.sin(f*2.05+s)]);v[SL['sd']]+=t*np.array([.35*np.sin(f*1.93+s),.6*np.sin(f*2.21+s*2)])
@@ -149,16 +149,16 @@ def duel(who,f,age):
     return alive(v,f,0. if who=='A' else 2.,OLD[age],storm=st)
 ROOT=dict(A=(0,0,0.),B=(0,0,PI))
 # ------------------------------------------------------------------ epilogue
-KX=-.95                                    # where the children play
-seat=P(chudan,pel=(0,0,.17),pr=(0,-4,0),cr=(0,12,0),hr=(0,10,0),fl=(.30,.02,70,.02,35),fr=(.26,-.06,-70,.02,35),grip=(.58,0,.035),sd=(90,0),lh=(.27,.20,.36,1),rh=(.27,-.20,.36,1),el=(25,25),cu=(.35,.35))
+KX=-1.08                                    # where the children play
+seat=P(chudan,pel=(0,0,.17),pr=(0,-4,0),cr=(0,12,0),hr=(0,10,0),fl=(.30,.02,70,.02,35),fr=(.26,-.06,-70,.02,35),grip=(.58,0,.035),sd=(90,0),lh=(.30,.27,.275,1),rh=(.30,-.27,.275,1),el=(25,25),cu=(.35,.35))
 def seated(who,f):
     s=0. if who=='A' else 2.;v=seat.copy()
     if who=='B':v[SL['cr']]=[-6,16,2];v[SL['hr']]=[-12,14,4]
     else:v[SL['cr']]=[5,12,-2];v[SL['hr']]=[4,8,-3]
     # late in the scene both slowly lift their heads towards the children
-    t=E3['s'](np.clip((f-800)/50,0,1));v[SL['hr']]=v[SL['hr']]*(1-t)+t*np.array([-34. if who=='A' else -30.,2,0])
+    t=E3['s'](np.clip((f-796)/46,0,1));v[SL['hr']]=v[SL['hr']]*(1-t)+t*np.array([-52. if who=='A' else -46.,2,0])
     v=alive(v,f,s,.35);v[SL['pel']][2]=.17;return v
-SEAT=dict(A=(1.62,2.05,-PI/2+.10),B=(2.38,2.0,-PI/2-.22))
+SEAT=dict(A=(1.74,2.15,-PI/2+.10),B=(2.52,2.10,-PI/2-.22))
 def kid(who):
     K=[];k=.70
     def fit(v):   # stance vector scaled onto a child's body
@@ -173,8 +173,8 @@ def kid(who):
     stand=P(st,pel=(-.02,0,.90),fl=(-.03,.12,14,0,0),fr=(.05,-.12,-8,0,0),cr=(0,6,0),hr=(0,16,0),pr=(0,0,0),lh=(.08,.33,.72,1),rh=(.10,-.33,.72,1),cu=(.4,.4),**gr)
     down=P(st,pel=(-.10,0,.40),fl=(-.12,.15,24,0,35),fr=(.16,-.13,-14,0,0),cr=(-10,46,0),hr=(0,26,0),pr=(0,22,0),lh=(.44,.10,.16,0),rh=(.44,-.08,.16,0),**gr)
     o=0 if who=='A' else 7
-    K+= [(700,fit(stand),'s'),(752+o,fit(P(stand,hr=(0,24,0))),'s'),(774+o,fit(down),'s'),(781+o,fit(down),'s')]
-    up=P(st,pel=(-.02,0,.80),cr=(-6,16,0),hr=(0,8,0),grip=(.34,-.03,.98),sd=(6,50));K+=[(800+o,fit(up),'s'),(816+o//2,fit(P(st)),'s'),(960,fit(P(st)),'s')]
+    K+= [(700,fit(stand),'s'),(764+o,fit(P(stand,hr=(0,24,0))),'s'),(786+o,fit(down),'s'),(793+o,fit(down),'s')]
+    up=P(st,pel=(-.02,0,.80),cr=(-6,16,0),hr=(0,8,0),grip=(.34,-.03,.98),sd=(6,50));K+=[(811+o,fit(up),'s'),(827+o//2,fit(P(st)),'s'),(960,fit(P(st)),'s')]
     return K
 KID={w:kid(w) for w in'AB'}
 def child(who,f):

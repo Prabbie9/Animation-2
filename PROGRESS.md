@@ -18,4 +18,7 @@ Only run one render at a time (4 workers x 2.7 GB; two at once runs out of memor
 - [x] world, choreography, effects, season bleeds
 - [x] sound (one flute note only, at 25.6 s, swelling as the children take the stance)
 - [x] every 9th frame of the film reviewed: trails now crescents, armholes closed, close-ups polished; only cuts leave ink, not wind-ups; petal rests on the blade at f172
-- [ ] full render (running) -> check consecutive frames per scene -> `./build.sh` -> check out/duel.mp4 start to finish
+- [x] full render, every scene checked as a frame sequence, pop check (`python3 src/pops.py`) clean
+- [x] joined and verified: out/duel.mp4 (1920x1080, 30 fps, 900 frames, 30.0 s, AAC stereo), sound in sync with all clashes
+DONE. Nothing pending. To change something: edit, delete the affected frames in out/frames (or all of a scene's), re-run steps 2-3.
+Frames are not in git, so re-doing part of a scene on a fresh machine means rendering that whole scene (steps 1-3).

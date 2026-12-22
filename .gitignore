@@ -1,0 +1,6 @@
+out/cache/
+out/frames/
+out/tmp/
+__pycache__/
+*.nbi
+*.nbc

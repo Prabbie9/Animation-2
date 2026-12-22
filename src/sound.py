@@ -49,7 +49,7 @@ for c,p,s in M.CL:
 # blade lock: steel grinding on steel
 m=int((306-272)/30*SR);u=np.arange(m)/SR;x=bp(r.standard_normal(m),2300,3100,2)+.8*bp(r.standard_normal(m),4100,5000,2);am=np.abs(np.interp(u,np.arange(0,2,.045),r.uniform(0,1,len(np.arange(0,2,.045)))))**2*np.minimum(1,u/.15)*np.minimum(1,(u[-1]-u)/.05);add(x*am*(.6+.7*u),272/30,0,.13,.4)
 u=np.arange(int(.35*SR))/SR;add(bp(r.standard_normal(len(u)),2600,5200)*np.sin(np.pi*u/.35)**2,304/30,0,.20,.4)
-# the petal on the edge: the faintest thread of sound
+# the petal on the blade: the faintest thread of sound
 u=np.arange(int(1.4*SR))/SR;add((np.sin(2*np.pi*3520*u)+.5*np.sin(2*np.pi*5287*u))*np.exp(-u/.33)*np.minimum(1,u/.004),172/30,.1,.020,.9)
 # old blades parting / leaf settling
 u=np.arange(int(1.3*SR))/SR;add(bp(r.standard_normal(len(u)),2700,4300)*np.sin(np.pi*u/1.3)**2*(.5+.5*np.sin(u*37)**2),596/30,0,.030,.6)

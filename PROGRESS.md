@@ -17,5 +17,5 @@ Only run one render at a time (4 workers x 2.7 GB; two at once runs out of memor
 - [x] brush engine, bodies, cloth, faces, still paintings
 - [x] world, choreography, effects, season bleeds
 - [x] sound (one flute note only, at 25.6 s, swelling as the children take the stance)
-- [x] every 9th frame of the film reviewed: trails now crescents, armholes closed, close-ups polished
+- [x] every 9th frame of the film reviewed: trails now crescents, armholes closed, close-ups polished; only cuts leave ink, not wind-ups; petal rests on the blade at f172
 - [ ] full render (running) -> check consecutive frames per scene -> `./build.sh` -> check out/duel.mp4 start to finish

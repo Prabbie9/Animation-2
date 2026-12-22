@@ -96,13 +96,15 @@ def trails(f,season,age,C,L,f_min):
         if not fs:continue
         P=np.concatenate([sword_path(who,age,q,q+1) for q in fs]+[sword_path(who,age,int(f),0)[:1]]);tm=np.r_[np.repeat(fs,8)+np.tile(np.arange(8)/8,len(fs)),f]
         sp=np.r_[0,np.linalg.norm(np.diff(P[:,3:],axis=0),axis=1)]*8*30;sp=np.convolve(np.pad(sp,4,mode='edge'),np.ones(9)/9,'valid')
+        # only the cut leaves ink, never the wind-up: the tip must be travelling towards the opponent
+        vx=np.r_[0,np.diff(P[:,3])]*240*(1 if who=='A' else -1);vx=np.convolve(np.pad(vx,4,mode='edge'),np.ones(9)/9,'valid');cut=sstep(-1.5,2.5,vx)
         p=proj(C,P[:,:3]);q=proj(C,P[:,3:]);a=(f-tm)/LIFE
-        k=sstep(5.5,13.,sp)*2.5*np.clip(1.08-a,0,1)**1.1*(.85 if age in('older','old') else 1.);dr=np.clip(.20+.85*a**.8+.25*(1-sstep(6,16,sp)),0,1)
+        k=cut*sstep(5.5,13.,sp)*2.5*np.clip(1.08-a,0,1)**1.1*(.85 if age in('older','old') else 1.);dr=np.clip(.20+.85*a**.8+.25*(1-sstep(6,16,sp)),0,1)
         S=np.r_[0,np.cumsum(np.hypot(*np.diff(q[:,:2],axis=0).T))]
         if k.max()<.05:continue
         # drift: old ink sinks and spreads a little
         T=np.zeros((H,W),np.float32);e=q[:,:2]+(q[:,:2]-p[:,:2])*.05;i0=q[:,:2]-(q[:,:2]-p[:,:2])*.10
-        on=sp>6.;i=0;n_=len(on)
+        on=(sp>6.)&(cut>.05);i=0;n_=len(on)
         while i<n_:
             if not on[i]:i+=1;continue
             j=i
@@ -248,14 +250,15 @@ def crossing(f):
     for w in'AB':_,sn=snap(f'{s}_{w}',on2(f));g+=[sn['gp'].astype(float),sn['Rs'][:,0].astype(float)]
     p,d,q,e=g;r=p-q;b=d@e;den=1-b*b+1e-9;s_=(b*(e@r)-(d@r))/den;t_=((e@r)-b*(d@r))/den;return (p+d*s_+q+e*t_)/2
 def specials(f,season,shot,C,L):
-    if shot=='edge':   # one petal meets the edge
+    if shot=='edge':   # he is so still that a petal comes to rest on the blade
         n='spring_A';sam,sn=snap(n,on2(f));mid,bw,Rs=sam.blade(sn);c=mid[7]+Rs[:,1]*0-Rs[:,1]*bw[7];t=(f-172)/30.
         def pet(p,r,ang,sq,k=1.05):
             q=proj(C,p[None])[0];T=np.zeros((H,W),np.float32);flecks(T,np.array([q[0]]),np.array([q[1]]),np.array([r*C['k']/q[2]]),np.array([k]),np.array([ang]),np.array([sq]),1,np.array([.4]));L.T[...]+=T[...,None]*PIG['spring']
+        a0,a1=proj(C,mid[[6,8]])[:,:2];ln=np.arctan2(a1[1]-a0[1],a1[0]-a0[0])     # it lies along the steel
         if f<172:
-            a=-t;pet(c+np.array([-.16*a-.04*np.sin(a*5.),-.02,.30*a+.02*np.sin(a*7)]),.0135,.5+1.6*np.sin(a*3.2),.55+.35*np.abs(np.sin(a*4.4)))
-        else:
-            for s in(-1,1):pet(c+np.array([.05*t+s*(.012+.075*t),-.03*s,-.012-.16*t-.45*t*t]),.0105,.5+s*(1.1+4*t),.42)
+            a=-t;w=np.clip(a/.35,0,1);w=w*w*(3-2*w)
+            pet(c+np.array([-.16*a-.04*np.sin(a*5.),-.02,.004+.30*a+.02*np.sin(a*7)]),.0135,ln*(1-w)+w*(.5+1.6*np.sin(a*3.2)),.40*(1-w)+w*(.55+.35*np.abs(np.sin(a*4.4))))
+        else:pet(c+np.array([0,-.02,.004]),.0135,ln+.10*np.exp(-t*7)*np.sin(t*26),.40)
     if shot=='cross':  # one red leaf settles where the blades meet
         p0=crossing(f)+np.array([0,-.03,.030]);t=(554-f)/30.
         p=p0 if t<=0 else p0+np.array([-.10*t+.055*np.sin(t*6.2),0,.33*t+.012*np.sin(t*9)]);an=.12+(1.1*np.sin(t*5.2) if t>0 else 0);sq=.72 if t<=0 else .35+.6*np.abs(np.sin(t*6.+1.));q=proj(C,p[None])[0];T=np.zeros((H,W),np.float32)

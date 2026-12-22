@@ -15,7 +15,7 @@ while read -r name a b; do
   elif [ ! -s "$o" ] || [ -n "$(find "${fs[@]}" -newer "$o" -print -quit)" ]; then
     "$FF" -y -v error -framerate 30 -start_number "$a" -i out/frames/%04d.png -frames:v $((b-a)) \
       -vf "scale=out_color_matrix=bt709:out_range=tv,format=yuv420p" -colorspace bt709 -color_primaries bt709 -color_trc bt709 \
-      -c:v libx264 -preset slow -crf 17 -g 30 -video_track_timescale 30000 "$o" </dev/null
+      -c:v libx264 -preset slow -crf 19 -g 30 -video_track_timescale 30000 "$o" </dev/null
   fi
   echo "file '$name.mp4'" >> out/segments/list.txt
   echo "$name ok"

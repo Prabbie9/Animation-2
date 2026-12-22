@@ -11,8 +11,11 @@ Goal: 30 s wordless ink-wash samurai short, 1920x1080@30, MP4 with sound. Delive
 2. `python3 src/film.py seg 0 900`  (resumable: skips frames already in out/frames; delete frames to redo them)
 3. `python3 src/sound.py && bash build.sh` (encodes one segment per scene in out/segments, joins to out/duel.mp4)
 Scenes: spring 0-204, summer 204-387, autumn 387-558, winter 558-714, epilogue 714-900.
+Scene segments are committed in out/segments: build.sh reuses them when the frames are missing, so finished scenes never need re-rendering.
+Only run one render at a time (4 workers x 2.7 GB; two at once runs out of memory).
 ## Status
 - [x] brush engine, bodies, cloth, faces, still paintings
-- [x] world, choreography, effects, season bleeds (all test stills approved)
-- [ ] first full pass render -> review for flicker/glitches -> fix
-- [ ] sound  [ ] final join + check
+- [x] world, choreography, effects, season bleeds
+- [x] sound (one flute note only, at 25.6 s, swelling as the children take the stance)
+- [x] every 9th frame of the film reviewed: trails now crescents, armholes closed, close-ups polished
+- [ ] full render (running) -> check consecutive frames per scene -> `./build.sh` -> check out/duel.mp4 start to finish

@@ -53,7 +53,7 @@ def on2(f):
     return f//2*2
 # ------------------------------------------------------------------------------ ink trails
 @nb.njit(cache=True,fastmath=True)
-def ribbon(D,P,Q,S,K,DR,seed,BRI,BRC,nb_):
+def ribbon(D,P,Q,S,K,DR,seed,BRI,BRC,nb_,sa,sb):
     """P inner edge, Q outer edge (n,2); S arclength px; K density; DR dryness"""
     Hh,Ww=D.shape
     for i in range(len(P)-1):
@@ -74,6 +74,10 @@ def ribbon(D,P,Q,S,K,DR,seed,BRI,BRC,nb_):
                     b=.62*s1(BRI,c*nb_+seed*37.7,s*.11+seed*91.)+.38*s1(BRC,c*nb_*.55+seed*17.,s*.22+seed*11.)
                     th=dr+.50*(1-c)**1.4-.10                     # inner edge breaks up first
                     a=min(1.,max(0.,(b-th)/.14+.5))*min(1.,(1-c)*22+.15)
+                    # every bristle lands and lifts at its own moment: the stroke is a crescent, never a flag
+                    ln=sb-sa;u=1-c;nz=s1(BRI,c*nb_*.8+seed*5.3,3.7)
+                    la=sb-(u**1.3*.62*min(ln,430.)+(.15+u)*nz*70.);l0=sa+(u**1.2*.55*ln+nz*90.*min(1.,ln/300.))
+                    a*=min(1.,max(0.,(la-s)/16.+.5))*min(1.,max(0.,(s-l0)/28.))
                     v=k*a*(.75+.4*b)
                     if v>D[y,x]:D[y,x]=v
 _tr={}
@@ -97,9 +101,18 @@ def trails(f,season,age,C,L,f_min):
         S=np.r_[0,np.cumsum(np.hypot(*np.diff(q[:,:2],axis=0).T))]
         if k.max()<.05:continue
         # drift: old ink sinks and spreads a little
-        ribbon(L.D,p[:,:2],q[:,:2],S,k,dr,wi*3+1.7,BRI,BRC,95.)
         T=np.zeros((H,W),np.float32);e=q[:,:2]+(q[:,:2]-p[:,:2])*.05;i0=q[:,:2]-(q[:,:2]-p[:,:2])*.10
-        ribbon(T,i0,e,S,k*.42,np.clip(dr+.05,0,1),wi*5+9.1,BRI,BRC,30.);L.T+=T[...,None]*KEY[season]
+        on=sp>6.;i=0;n_=len(on)
+        while i<n_:
+            if not on[i]:i+=1;continue
+            j=i
+            while j+1<n_ and on[j+1]:j+=1
+            i1=max(0,i-1);j1=j+1;sl=slice(i1,j1)
+            if j1-i1>2 and S[j1-1]-S[i1]>12:
+                ribbon(L.D,p[sl,:2],q[sl,:2],S[sl],k[sl],dr[sl],wi*3+1.7,BRI,BRC,95.,S[i1],S[j1-1])
+                ribbon(T,i0[sl],e[sl],S[sl],k[sl]*.42,np.clip(dr[sl]+.05,0,1),wi*5+9.1,BRI,BRC,30.,S[i1],S[j1-1])
+            i=j+1
+        L.T+=T[...,None]*KEY[season]
 # ------------------------------------------------------------------------------ flecks
 @nb.njit(cache=True,fastmath=True)
 def flecks(T,x,y,r,k,ang,sq,kind,soft):

@@ -203,6 +203,28 @@ class Garb:
         for it in range(14):
             M=X[NB].mean(1);X=np.where(bd[:,None],X,X*.4+M*.6);Wt=Wt*.5+Wt[NB].mean(1)*.5
         N=vnorm(X,T);X+=N*.008*k
+        # close the armholes, so a sleeve swinging clear never opens a window in the chest
+        nx={}
+        for (a_,b_),c in ed.items():
+            if c==1:nx.setdefault(a_,[]).append(b_);nx.setdefault(b_,[]).append(a_)
+        seen=set();exX=[];exW=[];exT=[]
+        for st_ in list(nx):
+            if st_ in seen:continue
+            lp=[st_];seen.add(st_)
+            while True:
+                q=[w for w in nx[lp[-1]] if w not in seen]
+                if not q:break
+                lp.append(q[0]);seen.add(q[0])
+            lp=np.array(lp);c=X[lp].mean(0)
+            if len(lp)<8 or abs(c[1])<.09*k:continue
+            sgn=np.sign(c[1]);n0=len(X)+sum(map(len,exX));m_=len(lp)
+            r1=c+(X[lp]-c)*.62+np.array([0,sgn*.012*k,0]);wb=Wt[lp].mean(0)
+            exX+=[r1,(c+np.array([0,sgn*.016*k,0]))[None]];exW+=[Wt[lp]*.6+wb*.4,wb[None]]
+            for i in range(m_):
+                j=(i+1)%m_;p=[(lp[i],lp[j],n0+j),(lp[i],n0+j,n0+i),(n0+i,n0+j,n0+m_)]
+                nn=np.cross(X[lp[j]]-X[lp[i]],c-X[lp[i]])[1]*sgn
+                exT+=[t if nn>0 else (t[0],t[2],t[1]) for t in p]
+        if exX:X=np.concatenate([X]+exX);Wt=np.concatenate([Wt]+exW);T=np.concatenate([T,np.array(exT)])
         s.torT=T;s.torX=X;s.torW=Wt/Wt.sum(1,keepdims=True)
         th=np.arctan2(X[:,1],X[:,0]-cx);s.torUV=np.stack([th/(2*np.pi)+.5,(nz-X[:,2])/(nz-zw)],1)
         # ---- belt

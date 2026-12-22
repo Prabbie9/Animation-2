@@ -4,5 +4,4 @@ out/tmp/
 __pycache__/
 *.nbi
 *.nbc
-out/segments/
 out/*.log

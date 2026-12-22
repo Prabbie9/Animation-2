@@ -2,8 +2,8 @@
 import numpy as np, numba as nb
 from human import *
 @nb.njit(cache=True,fastmath=True)
-def simulate(X,Vv,im,pin0,pin1,ispin,ci,cj,cr,cs,cap0,cap1,capr,capmask,vmask,T,wind,dt,nsub,damp,drag,ground,fric):
-    """one frame. cap: (n,2,3) ; capmask bit test with vmask"""
+def simulate(X,Vv,im,pin0,pin1,ispin,ci,cj,cr,cs,cap0,cap1,capr,capmask,vmask,T,wind,dt,nsub,damp,drag,ground,fric,rs_,rn,ra,rb_,rt,rm):
+    """one frame. rings (rs_ start, rn count, on capsule ra..rb_ at rt, max wander rm) keep each limb inside its tube. cap: (n,2,3) ; capmask bit test with vmask"""
     h=dt/nsub;n=len(X);Xp=np.empty_like(X)
     F=np.zeros_like(X)
     for s in range(nsub):
@@ -65,6 +65,17 @@ def simulate(X,Vv,im,pin0,pin1,ispin,ci,cj,cr,cs,cap0,cap1,capr,capmask,vmask,T,
                         X[i,0]-=(X[i,0]-Xp[i,0]-vx/nsub)*fric;X[i,1]-=(X[i,1]-Xp[i,1]-vy/nsub)*fric;X[i,2]-=(X[i,2]-Xp[i,2]-vz/nsub)*fric
                 if X[i,2]<ground:
                     X[i,2]=ground;X[i,0]-=(X[i,0]-Xp[i,0])*.5;X[i,1]-=(X[i,1]-Xp[i,1])*.5
+        for r_ in range(len(rs_)):
+            st=rs_[r_];nn=rn[r_];ca=ra[r_];e=rb_[r_];t=rt[r_];cx=0.;cy=0.;cz=0.
+            for i in range(st,st+nn):cx+=X[i,0];cy+=X[i,1];cz+=X[i,2]
+            cx/=nn;cy/=nn;cz/=nn
+            px=(cap0[ca,0,0]*(1-a)+cap1[ca,0,0]*a)*(1-t)+(cap0[ca,1,0]*(1-a)+cap1[ca,1,0]*a)*t
+            py=(cap0[ca,0,1]*(1-a)+cap1[ca,0,1]*a)*(1-t)+(cap0[ca,1,1]*(1-a)+cap1[ca,1,1]*a)*t
+            pz=(cap0[ca,0,2]*(1-a)+cap1[ca,0,2]*a)*(1-t)+(cap0[ca,1,2]*(1-a)+cap1[ca,1,2]*a)*t
+            dx=cx-px;dy=cy-py;dz=cz-pz;l=np.sqrt(dx*dx+dy*dy+dz*dz)+1e-9
+            if l>rm[r_]:
+                g=(l-rm[r_])/l*.5
+                for i in range(st,st+nn):X[i,0]-=dx*g;X[i,1]-=dy*g;X[i,2]-=dz*g
         for i in range(n):
             for d in range(3):Vv[i,d]=(X[i,d]-Xp[i,d])/h
 def grid_tris(nu,nv,o=0,wrap=True):
@@ -152,6 +163,16 @@ class Garb:
         for S,m in(('l',4),('r',8)):
             cp('upperarm_'+S,'lowerarm_'+S,.054,.047,m);cp('lowerarm_'+S,'hand_'+S,.047,.034,m);cp('hand_'+S,'middle_02_'+S,.04,.035,m)
         cp('spine_03','spine_03',.125,.125,12,(.0,.05,.13),(.0,-.05,.13));cp('spine_01','spine_03',.14,.135,12);cp('thigh_l','calf_l',.10,.075,12);cp('thigh_r','calf_r',.10,.075,12)
+        s.rings=[]
+        nm=[(c[0],c[1]) for c in s.caps]
+        for S in'lr':
+            o_,nu_,nv_,_=s.parts['hak_'+S];t1=nm.index(('thigh_'+S,'calf_'+S));t2=nm.index(('calf_'+S,'foot_'+S))
+            for j in range(4,nv_):
+                q=np.clip((j/(nv_-1)-.14)/.84,0,1)*(2.02 if not short else 1.5);s.rings.append((o_+j*nu_,nu_,t1 if q<1 else t2,0,min(1.,q if q<1 else q-1),(.055+.075*j/nv_)*k))
+            o_,nu_,nv_,_=s.parts['slv_'+S];t1=nm.index(('upperarm_'+S,'lowerarm_'+S));t2=nm.index(('lowerarm_'+S,'hand_'+S))
+            for j in range(3,nv_):
+                q=j/(nv_-1)*1.8*sleeve;s.rings.append((o_+j*nu_,nu_,t1 if q<1 else t2,0,min(1.,q if q<1 else q-1),(.045+.125*j/nv_)*k))
+        s.rg=[np.array([r[i] for r in s.rings],np.int64 if i<4 else float) for i in range(6)]
         s.capr=np.array([[c[2],c[3]] for c in s.caps]);s.capmask=np.array([c[4] for c in s.caps],np.int64)
         s.X=None;s.t=0
         # ---- torso shell from the body
@@ -209,7 +230,7 @@ class Garb:
         # gusts travel through the cloth
         g=np.sin(s.X@np.array([3.1,2.2,1.7])+s.t*5.3)*.5+np.sin(s.X@np.array([-6.,4.,3.])+s.t*8.1)*.35
         W=w[None]*(1+.8*g[:,None])
-        simulate(s.X,s.Vv,s.im,s.p0,p1,s.ispin,s.ci,s.cj,s.cr,s.cs,s.c0,c1,s.capr,s.capmask,s.vmask,s.T,W,dt,nsub,damp,drag,.006,.35)
+        simulate(s.X,s.Vv,s.im,s.p0,p1,s.ispin,s.ci,s.cj,s.cr,s.cs,s.c0,c1,s.capr,s.capmask,s.vmask,s.T,W,dt,nsub,damp,drag,.006,.35,*s.rg)
         s.p0,s.c0=p1,c1;s.t+=dt
     def _rest(s):
         H=s.rig.H;return np.tile(np.eye(3),(len(H.bones),1,1)),H.head.copy()

@@ -49,6 +49,7 @@ class Rig:
         for S,k in(('l','fl'),('r','fr')):
             f=g(k);Rf=rz(f[2]*D)@ry(f[4]*D)
             bp=np.array([f[0],f[1],h('ball_'+S)[2]+.004+f[3]]);feet[S]=(Rf,bp,bp+Rf@(h('foot_'+S)-h('ball_'+S)),f)
+        z0=pel[2]
         for it in range(6):
             ex=0
             for S in'lr':
@@ -56,7 +57,11 @@ class Rig:
                 dl=np.linalg.norm(feet[S][2]-hip)-L*.985
                 if dl>0:ex=max(ex,dl/max(.25,(hip[2]-feet[S][2][2])/np.linalg.norm(feet[S][2]-hip)))
             if ex<=1e-4:break
-            pel[2]-=ex*.8
+            pel[2]=max(pel[2]-ex*.8,z0-.07)
+        for S in'lr': # a foot that cannot reach is dragged along instead
+            hip=pel+Rp@(h('thigh_'+S)-h('pelvis'));L=(np.linalg.norm(h('calf_'+S)-h('thigh_'+S))+np.linalg.norm(h('foot_'+S)-h('calf_'+S)))*.988;Rf,bp,an,f=feet[S];d=an-hip
+            if np.linalg.norm(d)>L:
+                hz=np.hypot(d[0],d[1]);mx=np.sqrt(max(1e-4,L*L-d[2]**2)) if abs(d[2])<L else .02;mv=np.array([d[0],d[1],0])/(hz+1e-9)*(min(mx,hz)-hz);feet[S]=(Rf,bp+mv,an+mv,f)
         setb('pelvis',Rp,pel);setb('Root',Rp,pel)
         # spine
         p=pel;prev='pelvis'

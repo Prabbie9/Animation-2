@@ -30,7 +30,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
     z=np.full((h,w),1e9);idb=np.full((h,w),-1,np.int32);uvb=np.zeros((h,w,2));nb_=np.zeros((h,w,3));rb=np.zeros((h,w,3));bk=np.zeros((h,w),bool)
     hf=None
     for Pm,V,T,pid,uv,rest,cut in Ms:
-        N=vnorm(V,T);rast(Pm-off,T,N,uv,rest,np.full(len(V),-1.) if cut is None else cut,pid,z,idb,uvb,nb_,rb,bk)
+        N=vnorm(V,T);rast((Pm-off+np.stack([0*sam.skB,0*sam.skB,sam.skB],1)) if pid==SKIN else Pm-off,T,N,uv,rest,np.full(len(V),-1.) if cut is None else cut,pid,z,idb,uvb,nb_,rb,bk)
     bk=np.where(idb==HKL,~bk,bk)
     m=(idb>=0);mf=m.astype(np.float32)
     nl=np.linalg.norm(nb_,axis=-1)+1e-6;n=nb_/nl[...,None];vz=n@C['R'][2];n=np.where((vz>0)[...,None],-n,n)
@@ -71,12 +71,14 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
             d=.13*w1*(.5+1.*f1)+.22*w2*(.6+.8*f1)+.70*w3
             d+=.55*a_dry(br,.80-.45*t+flow)*sstep(.12,.35,t)
         else:
+            t=t+near_*(.075+.10*(f1-.5)+.06*c1)
             w1=sstep(.37,.42,t+.14*(f1-.5)+.05*(f2-.5));w2=sstep(.52,.62,t+.12*(f1-.5)+.12*(br-.5))
             d=.13*w1*(.6+.8*f1)+.24*w2+.45*a_dry(br,.92-.45*t+flow)*sstep(.35,.6,t)
         d=d*(1-fade)
         # pigment gathers at the rim of every wash
         dm=np.where(mask,d,0);rim=np.clip(dm-blur(dm,3.2*S+.8),0,1);dm=dm+rim*(.55+.8*f1)*(.55 if fam!='dark' else .35)
         D=np.where(mask,dm,D)
+    near_=float(sstep(1.5,2.6,S))
     a_dry=lambda b,th:sstep(-.02,.10,b-th)
     for S_,pid in(('l',HKL),('r',HKR)):
         mk=idb==pid
@@ -135,7 +137,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
         gx_=cv2.Sobel(bs,cv2.CV_32F,1,0,ksize=3);gy_=cv2.Sobel(bs,cv2.CV_32F,0,1,ksize=3);eg=np.sqrt((gx_**2+gy_**2).sum(-1))/8*S1
         inn=cv2.erode(sk.astype(np.uint8),np.ones((3,3),np.uint8))>0;cv=np.clip(cav(2.6*S1+.6)/.004/S1**0,-1,1)
         cr=sstep(.13,.34,eg)*sstep(-.25,.35,cv)*inn*(hw<.3);sd=np.maximum(sd,cr*1.25*(.6+.8*f1))
-        D=np.where(sk,sd*.8+hw,D);Tn+=(np.where(sk,.30*(.35+.9*w1+.6*w2)*(1-np.clip(hw*3,0,1)),0)[...,None]*PIG['skin']).astype(np.float32)
+        D=np.where(sk,sd*.8+hw,D);Tn+=(np.where(sk,.30*(.35+.40*near_+.9*w1+.6*w2)*(1-np.clip(hw*3,0,1)),0)[...,None]*PIG['skin']).astype(np.float32)
     # ---- reserve lines + contours ------------------------------------------------
     st=np.zeros((h,w),np.float32);res=np.zeros((h,w),np.float32)
     zv=np.where(m,z,zc+3.).astype(np.float32)
@@ -237,9 +239,12 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
     for p,wf,kd,dr,nm in sam.F:
         p3=pl(p);ey_=nm in('lid','iris','brow');tied(p3,wf*(1.5 if S<1.2 else 1.)*(1.25 if ey_ and abs(fc)<.35 else 1),kd,dr,len(nm)*3.1,tol=.012 if ey_ else .004+.004*(S<1),mn=.55 if ey_ else .35)
     # ---- hair strands & beard -------------------------------------------------------
-    CX=sn['C'].astype(float);old_=sstep(.15,.9,old);zr=[]
+    CX=sn['C'].astype(float)
+    if sam.who=='B' and sam.age!='child':CX[:9]=CX[:9,:1]+(CX[:9]-CX[:9,:1])*.45;CX[:18]-=R_[hb][:,2]*(np.where(np.arange(18)<9,.007,.016)*sam.hs)[:,None,None]
+    old_=sstep(.15,.9,old);zr=[]
     order=np.argsort(-np.linalg.norm(CX[:,5]-C['eye'],axis=1));hD=np.zeros((h,w),np.float32);hC=np.zeros((h,w),np.float32)
     for i in order:
+        if i<9 and old_>.45 and sam.who=='B':continue
         p=proj(C,CX[i])-off;vis=p[:,2]<zat(p)+.06
         if vis.sum()<3:continue
         rs=_runs(vis);i0,i1=max(rs,key=lambda q:q[1]-q[0]);p=p[i0:i1]
@@ -255,8 +260,8 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
     # tie at the knot
     # ---- blade ------------------------------------------------------------------------
     if sn.get('sword',1)==1:
-        mid,bw,Rs=sam.blade(sn);bm=idb==BLADE;D=np.where(bm,.03,D);st=np.where(blur(bm.astype(np.float32),.7)>.6,0,st)
-        p=proj(C,mid)-off;vis=p[:,2]<zat(p)+.03
+        mid,bw,Rs=sam.blade(sn);bm=(idb==BLADE);D=np.where(bm,.03,D);st=np.where(blur(bm.astype(np.float32),.7)>.6,0,st)
+        p=proj(C,mid)-off;vis=p[:,2]<zat(p)+np.where(np.arange(len(p))<3,.075,.03)
         ed=proj(C,mid+Rs[:,1]*bw[:,None])-off;sp=proj(C,mid-Rs[:,1]*bw[:,None])-off
         d=np.gradient(p[:,:2],axis=0);nn=np.stack([-d[:,1],d[:,0]],1);nn/=np.linalg.norm(nn,axis=1,keepdims=True)+1e-6;hw_=np.maximum(np.abs(((ed-sp)[:,:2]*nn).sum(1))/2,1.0*S1);ss=np.sign(((sp-ed)[:,:2]*nn).sum(1).sum()) or 1
         tpb=np.linspace(1,.25,len(p));cut_=np.zeros((h,w),np.float32)

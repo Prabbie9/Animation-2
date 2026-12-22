@@ -112,6 +112,10 @@ class Samurai:
         lift=sstep(.0,.05,s.hairf)*(.013 if not ch else .012)*(1-.45*old)
         s.skV=V[vv]+N[vv]*(lift[vv]*hs)[:,None];s.skW=H.W[vv];s.skH=s.hairf[vv]*hs
         s.skW=s.skW/np.maximum(s.skW.sum(1,keepdims=True),1e-9)
+        # depth bias: the arm inside a sleeve always lies beneath the cloth
+        s.skB=np.zeros(len(vv))
+        for S in'lr':
+            a_,b_=h('lowerarm_'+S),h('hand_'+S);t=((V[vv]-a_)@(b_-a_))/((b_-a_)@(b_-a_));w_=(c('lowerarm_'+S)+c('upperarm_'+S))[vv];s.skB=np.maximum(s.skB,.045*s.k*w_*(1-sstep(.35,.75,t)))
         # torso V cut
         X=s.g.torX;nz=h('neck_01')[2];k=s.k;s.vz=nz-.245*k;s.vtop=nz-.035*k
         w=(X[:,2]-s.vz)/(s.vtop-s.vz)*.072*k;s.torC=np.where(X[:,0]>h('neck_01')[0]-.045*k,w-np.abs(X[:,1]),-.1)

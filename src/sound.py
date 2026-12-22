@@ -21,7 +21,7 @@ def add(x,at,pan=0.,g=1.,rv=.3):
 # the hush before each strike
 hush=env([(0,1),(160,1),(180,.06),(200,.02),(203,1),(344,1),(362,.34),(383,.22),(386,1),(488,1),(504,.12),(520,.06),(523,1),(900,1)])
 # ---- wind
-g=env([(0,0),(20,.55),(150,.6),(204,.6),(212,1.15),(330,1.2),(392,.95),(412,.62),(540,.55),(575,.34),(640,.30),(712,.26),(745,.42),(850,.42),(886,.2),(899,0)])*hush
+g=env([(0,0),(20,1.6),(60,1.25),(100,1.9),(150,1.7),(204,1.2),(212,1.15),(330,1.2),(392,.95),(412,.62),(540,.55),(575,1.0),(610,1.6),(640,1.15),(680,1.35),(712,.9),(745,.8),(850,.65),(886,.2),(899,0)])*hush
 for c in(0,1):
     x=pink(N);s=slow(1.7);s=np.convolve(s,np.ones(4800)/4800,'same');lo=bp(x,90,340);mid=bp(x,320,900);hi=bp(x,1100,3200)
     w=lo*.9+mid*(.15+.85*s)+hi*.35*s**2;dry[:,c]+=w*g*(.35+.75*s)*.060;wet[:,c]+=mid*s*g*.012
@@ -92,7 +92,7 @@ for fr,pan in((795,-.3),(802,.25)):
     for d in(0,.07,.12):add((np.sin(2*np.pi*780*u)*.7+np.sin(2*np.pi*1330*u)*.5+np.sin(2*np.pi*2160*u)*.2)*np.exp(-u/.012),fr/30+d+r.uniform(0,.01),pan,.05*r.uniform(.4,1),.25)
 for fr,pan in((818,-.3),(823,-.28),(826,.25),(831,.27)):
     m=int(.15*SR);u=np.arange(m)/SR;add(lp(r.standard_normal(m),600)*np.exp(-u/.02)*2.,fr/30,pan,.045,.15)
-# ---- one shakuhachi note: it opens the story, and the same note returns at the end
+# ---- one shakuhachi note, once: it swells as the children take the stance
 def flute(d,vib0=.9,g=1.):
     m=int(d*SR);u=np.arange(m)/SR;F=293.66
     cents=-95*np.exp(-u/.09)-14*np.exp(-((u-.42)/.12)**2)+np.where(u>vib0,1,0)*np.minimum(1,(u-vib0)/1.1)*17*np.sin(2*np.pi*(4.5*u+.12*np.sin(u*2)))-60*np.clip((u-(d-.55))/.55,0,1)**2
@@ -101,7 +101,7 @@ def flute(d,vib0=.9,g=1.):
     y=np.sin(ph)*.9+np.sin(2*ph+.4)*(.34*e+.05)+np.sin(3*ph+1.)*(.16*e**2)+np.sin(4*ph)*.05*e**2+np.sin(5*ph+.3)*.03*e**2
     nz=r.standard_normal(m);air=bp(nz,F*.96*1,F*1.05,1)*1.6+bp(nz,F*1.9,F*2.15,1)*.7+bp(nz,1500,5200)*.10;ch=bp(r.standard_normal(m),500,3500)*np.exp(-u/.05)*np.minimum(1,u/.01)*.40
     return ((y*.8+air*.16*br)*e+ch+bp(nz,1800,6000)*.02*e)*g
-add(flute(4.0),17/30,-.12,.125,.8);add(flute(4.6),731/30,.10,.115,1.1)
+add(flute(4.3),768/30,-.08,.13,1.1)
 # ---- room: open air with distant hills
 m=int(3.2*SR);u=np.arange(m)/SR
 for c in(0,1):
@@ -111,4 +111,4 @@ pk=np.abs(x).max();x=np.tanh(x/pk*1.55)/np.tanh(1.55)*.92
 with wave.open(f'{OUT}/sound.wav','wb') as w:w.setnchannels(2);w.setsampwidth(2);w.setframerate(SR);w.writeframes((x*32767).astype('<i2').tobytes())
 rm=lambda a,b:20*np.log10(np.sqrt((x[int(a/30*SR):int(b/30*SR)]**2).mean())+1e-9)
 print('peak in',pk);
-for n,a,b in(('flute',40,140),('hush1',190,200),('clash1',204,212),('fight',214,270),('lock',274,304),('hold',360,376),('clash2',387,396),('autumn',420,480),('hush3',508,520),('clash3',524,534),('winter',600,700),('end',760,860)):print(f'{n:8s}{rm(a,b):7.1f} dB')
+for n,a,b in(('open',40,140),('hush1',190,200),('clash1',204,212),('fight',214,270),('lock',274,304),('hold',360,376),('clash2',387,396),('autumn',420,480),('hush3',508,520),('clash3',524,534),('winter',600,700),('end',760,860)):print(f'{n:8s}{rm(a,b):7.1f} dB')

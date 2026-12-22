@@ -10,7 +10,10 @@ class Card:
     def st(s,pts,w,k=1.8,dry=0.,seed=0,buf=None,**kw):stroke(s.D if buf is None else buf,s.px(pts),np.asarray(w)*s.p,k,dry,seed,**kw)
     def save(s,f):np.savez(f,b=s.b,p=s.p,D=s.D.astype(np.float16),T=s.T.astype(np.float16),C=s.C.astype(np.float16))
 def loadcard(f):
-    z=np.load(f);b=z['b'];c=Card.__new__(Card);c.b=tuple(b);c.p=float(z['p']);c.D=z['D'].astype(np.float32);c.T=z['T'].astype(np.float32);c.C=z['C'].astype(np.float32);c.H,c.W=c.D.shape;c.I=np.dstack([c.D,c.C,c.T]);c.any=float(c.D.max()+c.T.max());return c
+    z=np.load(f);b=z['b'];c=Card.__new__(Card);c.b=tuple(b);c.p=float(z['p']);c.D=z['D'].astype(np.float32);c.T=z['T'].astype(np.float32);c.C=z['C'].astype(np.float32);c.H,c.W=c.D.shape
+    if c.b[4]>100:   # far washes thin out to bare paper at the sides
+        X=np.abs(np.linspace(c.b[0],c.b[1],c.W));e=(1-sstep(.66,.97,X/c.b[1])).astype(np.float32);c.D*=e;c.T*=e[:,None];c.C*=e
+    c.I=np.dstack([c.D,c.C,c.T]);c.any=float(c.D.max()+c.T.max());return c
 def dabs(card,P,r,k,pig,rng,buf=None,sq=.7,jit=.3):
     """little loaded-brush touches: pigment pools at one side"""
     T=np.zeros((card.H,card.W),np.float32) if buf is None else buf

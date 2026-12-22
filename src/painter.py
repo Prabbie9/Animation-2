@@ -273,7 +273,7 @@ def paint(sam,sn,C,style=None,light=(-.55,.25,.8),wet=.6,seed=0,accent=None,ink=
     n1=samp(FBM,gx*3.+11,gy*3.+70)-.5;n2=samp(FBM,gx*3.+500,gy*3.+370)-.5;n3=samp(FIN,gx*1.1,gy*1.1)-.5;am=3.4*S1**.5
     mp=(xx+(n1+.05*n3)*am,yy+(n2+.05*n3)*am)
     rm=lambda a:cv2.remap(a.astype(np.float32),mp[0].astype(np.float32),mp[1].astype(np.float32),cv2.INTER_LINEAR,borderMode=cv2.BORDER_CONSTANT)
-    D=rm(D);Tn=rm(Tn);cover=rm(cover.astype(np.float32))
+    D=blur(rm(D).astype(np.float32),.72);D=D+.35*(D-blur(D,1.1));D=np.maximum(D,0);Tn=rm(Tn);cover=blur(rm(cover.astype(np.float32)).astype(np.float32),.7)
     D=np.maximum(D,st)+.25*np.minimum(D,st)
     if wet>0 and S<2.5:
         low=sstep(.45,1.,(yy-(ay-30*S))/(230*S)) if True else 0
